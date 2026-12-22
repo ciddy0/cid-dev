@@ -12,6 +12,7 @@ const LATE = 300;
 const WAY_LATE = 600;
 const RUNS_PAST_MIDNIGHT = 6 * 3600;
 export const UNTIMED = ["801"];
+const BUS = "901"; // on a feed of its own
 export const TABLES = {
   positions: "metro.vehicle_positions",
   stopTimes: "metro.stop_times",
@@ -89,7 +90,10 @@ export function trainsSql(d, routes, table = TABLES.positions) {
       `SELECT t, id, waiting, heard, split_part(id, '-', ${i + 1}) AS car FROM live WHERE id LIKE '%-%'`,
   ).join("\n    UNION ALL ");
   const lines = routes
-    .map((r) => `SELECT ${quote(r)} AS route`)
+    .map(
+      (r) =>
+        `SELECT ${quote(r)} AS route, '${r === BUS ? "bus" : "rail"}' AS feed`,
+    )
     .join(" UNION ALL ");
   return `WITH seen AS (
   SELECT DISTINCT sampled_at AS t, date_part('epoch', sampled_at) AS secs, route_code AS route,
@@ -98,7 +102,8 @@ export function trainsSql(d, routes, table = TABLES.positions) {
   FROM ${table}
   WHERE sampled_at >= ${stamp(d.start)} AND sampled_at < ${stamp(d.end)}
 ), minutes AS (
-  SELECT DISTINCT t, secs FROM seen
+  SELECT DISTINCT t, secs, CASE WHEN route = '${BUS}' THEN 'bus' ELSE 'rail' END AS feed
+  FROM seen WHERE route IS NOT NULL
 ), live AS (
   SELECT * FROM seen WHERE trip_id IS NOT NULL AND secs - heard <= ${FRESH}
 ), cars AS (
@@ -125,7 +130,7 @@ export function trainsSql(d, routes, table = TABLES.positions) {
 ), counts AS (
   SELECT floor((${local(d, "m.secs")} - ${d.midnight}) / 3600) AS hour, r.route,
     coalesce(tr.n, 0) AS n
-  FROM minutes m CROSS JOIN (${lines}) r
+  FROM minutes m JOIN (${lines}) r ON r.feed = m.feed
     LEFT JOIN trains tr ON tr.t = m.t AND tr.route = r.route
 ), ranked AS (
   SELECT hour, route, n,
@@ -133,11 +138,12 @@ export function trainsSql(d, routes, table = TABLES.positions) {
     count(*) OVER (PARTITION BY hour, route) AS size
   FROM counts
 ), totals AS (
-  SELECT count(DISTINCT date_trunc('minute', t)) AS minutes,
+  SELECT sum(CASE WHEN feed = 'rail' THEN 1 ELSE 0 END) AS rail,
+    sum(CASE WHEN feed = 'bus' THEN 1 ELSE 0 END) AS bus,
     (SELECT max(length(id) - length(replace(id, '-', ''))) + 1 FROM live) AS cars
   FROM minutes
 )
-SELECT r.hour, r.route, r.n AS trains, s.minutes, s.cars
+SELECT r.hour, r.route, r.n AS trains, s.rail, s.bus, s.cars
 FROM ranked r CROSS JOIN totals s
 WHERE r.place * 2 IN (r.size, r.size + 1)
 ORDER BY r.hour, r.route
@@ -183,7 +189,8 @@ export function hours(d, rows) {
   const lines = {};
   for (const { hour, route, trains } of rows)
     (lines[route] ??= Array(24).fill(null))[Number(hour)] = Number(trains);
-  return { date: d.date, minutes: Number(rows[0]?.minutes ?? 0), lines };
+  const [{ rail = 0, bus = 0 } = {}] = rows;
+  return { date: d.date, minutes: Math.min(Number(rail), Number(bus)), lines };
 }
 
 export const lateness = (rows) =>

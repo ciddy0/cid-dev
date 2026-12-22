@@ -123,8 +123,9 @@ with a catch-up: the last 60 minutes in 30 s, every car calling at its stations,
 - [ ] Check the tab-return catch-up in a browser (no test covers it)
 - [ ] First load with an empty record (`/live/history` frames ≤ 1) still goes timetable → live
       with a hard cut — maybe hold an empty map a few seconds longer for the first snapshot
-- [ ] A Metro socket that stays open but goes silent is never redialled: the hub stops sending
-      until the last viewer leaves. Hang up and redial a feed silent for `QUIET`
+- [x] A Metro socket that stays open but goes silent was never redialled (2026-12-22): since
+      2026-12-11 about half of Metro's sockets open and never say a word. `due()` in
+      `worker/dial.js` redials one silent for `MUTE` after the dial, or for `QUIET` later on
 - [ ] An outage past `FRESH` still swaps timetable cars for live ones (different ids) with a cut;
       a cross-fade between the two would smooth it
 - [x] Catch-up like the game: each car takes a hop at a time, standing at the stations either
@@ -241,7 +242,7 @@ weekly page of numbers. How it works and how to look at it: "The archive" in `RE
 
 Live map — a visitor could see these:
 
-- [ ] Stalled feed never redialled (`connect()` in `worker/index.js`): a Metro socket that goes
+- [x] Stalled feed never redialled (`connect()` in `worker/index.js`): a Metro socket that goes
       quiet but stays open counts as healthy while anyone is watching. Needs a per-feed
       staleness check
 - [ ] Stale trains shown as live (`settle()` in `public/js/live.js`): the record's last frame

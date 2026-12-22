@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import map from "../public/data/metro.json";
 import { adapter, spot, unique } from "./adapt.js";
+import { QUIET, due } from "./dial.js";
 import { STATS, countDays, loadTimetables } from "./lake.js";
 import { SPAN, key, lakeRow, parquet, sample, windowOf } from "./archive.js";
 
@@ -9,12 +10,10 @@ const FEEDS = [
   "wss://api.metro.net/ws/LACMTA/vehicle_positions/901",
 ];
 const EVERY = 5;
-const QUIET = 30;
 const WARM = 8;
-const HOLD = 25;
+const HOLD = 50;
 const ROUND = 1.5;
 const GONE = 300;
-const RETRY = 30;
 const RECORD = 60;
 const KEEP = 65 * 60;
 const RECENT = 180;
@@ -64,7 +63,14 @@ async function stats(request, env) {
 // time it was taken, oldest first, and the time by the same clock.
 export class LiveHub extends DurableObject {
   viewers = new Set();
-  feeds = FEEDS.map((url) => ({ url, socket: null, tried: 0, since: 0 })); // since: its first word
+  // since: a feed's first word, heard: its last.
+  feeds = FEEDS.map((url) => ({
+    url,
+    socket: null,
+    tried: 0,
+    since: 0,
+    heard: 0,
+  }));
   trains = new Map();
   seen = new Map();
   heard = 0;
@@ -241,19 +247,20 @@ export class LiveHub extends DurableObject {
     );
   }
 
-  // Rings up whichever feeds aren't connected.
+  // Rings up whichever feeds aren't connected, or are but have gone quiet.
   connect(now) {
     this.woke ||= now;
     for (const feed of this.feeds)
-      if (
-        !(feed.socket?.readyState <= WebSocket.OPEN) &&
-        now - feed.tried >= RETRY
-      )
+      if (due(feed, now)) {
+        try {
+          feed.socket?.close();
+        } catch {}
         this.listen(feed, now);
+      }
   }
 
   listen(feed, now) {
-    Object.assign(feed, { tried: now, since: 0 });
+    Object.assign(feed, { tried: now, since: 0, heard: 0 });
     const socket = (feed.socket = new WebSocket(feed.url));
     socket.addEventListener("message", ({ data }) => {
       if (feed.socket !== socket) return; // hung up on, with messages still on their way
@@ -265,7 +272,7 @@ export class LiveHub extends DurableObject {
       } catch {
         return;
       }
-      this.heard = seconds();
+      this.heard = feed.heard = seconds();
       if (!feed.since) {
         feed.since = this.heard;
         setTimeout(() => this.timer && this.tick(), ROUND * 1000 + SLACK);
@@ -317,7 +324,7 @@ export class LiveHub extends DurableObject {
       try {
         feed.socket?.close();
       } catch {}
-      Object.assign(feed, { socket: null, tried: 0, since: 0 });
+      Object.assign(feed, { socket: null, tried: 0, since: 0, heard: 0 });
     }
     this.trains.clear();
     this.seen.clear();

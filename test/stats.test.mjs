@@ -86,11 +86,11 @@ test("the A Line isn't timed", () => {
 test("rows become the stats screen's day", () => {
   const d = day("2026-11-16");
   const rows = [
-    { hour: 7, route: "801", trains: 30, minutes: 600, cars: 3 },
-    { hour: 8, route: "801", trains: 31, minutes: 600, cars: 3 },
+    { hour: 7, route: "801", trains: 30, rail: 600, bus: 540, cars: 3 },
+    { hour: 8, route: "801", trains: 31, rail: 600, bus: 540, cars: 3 },
   ];
   const made = hours(d, rows);
-  assert.equal(made.minutes, 600);
+  assert.equal(made.minutes, 540);
   assert.equal(made.lines["801"][7], 30);
   assert.equal(made.lines["801"][6], null);
   assert.throws(() => hours(d, [{ ...rows[0], cars: 7 }]), /7 cars/);

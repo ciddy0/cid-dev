@@ -80,6 +80,7 @@ the page, which is what lets `test/` run them under Node. Keep them that way.
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `index.js`   | the `/live` websocket, `/live/history`, and the hub: one Durable Object that listens to LA Metro's vehicle positions while anyone is watching and sends every visitor a snapshot each few seconds. Once a minute, watched or not, it stores a snapshot, and keeps 65 minutes of them. The same minute it notes what the feed said about every vehicle, and every six hours writes those notes to R2 as one file |
 | `adapt.js`   | one vehicle of Metro's feed → a train of a line between two stations, using `metro.json`; and `unique()`, which of two trains the feed names twice to keep                                                                                                                                                                                                                                                      |
+| `dial.js`    | when to ring one of Metro's feeds up: not connected, or connected and saying nothing                                                                                                                                                                                                                                                                                                                            |
 | `archive.js` | the archive, less the bucket: one vehicle of the feed → a flat row, which six hours a time falls in and the file they are kept as, rows → Parquet                                                                                                                                                                                                                                                               |
 | `stats.js`   | the stats screen's SQL for one LA day, in what Basin SQL runs: trains out an hour, and late arrivals against the day's timetable                                                                                                                                                                                                                                                                                |
 | `lake.js`    | the two daily jobs (see "The lake"): load Metro's new timetables into the lake at 10:00 UTC, count the days not yet counted into `stats/latest.json` at 12:00 UTC                                                                                                                                                                                                                                               |
@@ -88,7 +89,7 @@ The page shows the timetable when there is neither a record nor a snapshot to go
 whenever the snapshots stop. The record starts with the first visit after a deploy, so the very
 first one gets no catch-up.
 
-`adapt.js`, `archive.js` and `stats.js`, and `lake.js` but for its last three functions, never touch the network or the bucket, so `test/` runs them too.
+`adapt.js`, `dial.js`, `archive.js` and `stats.js`, and `lake.js` but for its last three functions, never touch the network or the bucket, so `test/` runs them too.
 
 ## The archive
 
@@ -108,7 +109,7 @@ round the clock. The stats screen counts it, by way of the lake below.
 - **How long**: for ever; nothing deletes a file. A full file is 0.3 to 0.7 MB (the first seven),
   so about 2 MB a day and under 1 GB a year, of the 10 GB R2 gives away.
 - **How exact**: with nobody watching, the hub listens to Metro for 8 seconds of each minute (up
-  to 25 when a feed is slow to answer), so when a train reached a stop is known to the minute,
+  to 50 when a feed says nothing and has to be redialled), so when a train reached a stop is known to the minute,
   not the second. And the feed repeats itself: 1 in 10 rows with a trip has a `reported_at` over
   2 minutes before its `sampled_at`, so `reported_at` is the time to go by.
 
@@ -259,8 +260,9 @@ exactly what they give in DuckDB, scanning 15 MB (trains) and 2 MB (late) a day.
 
 The graph in the corner of the map opens it, and the arrow goes back to the map. For a day in
 Los Angeles: how many trains were out in each hour, a block a line, and the busiest hour up
-top. An hour's number is the median of its minutes, line by line, so the blocks, the headline
-and the lines' numbers all add up. A train counts if it has a trip and reported in the last 5
+top. An hour's number is the median of its minutes, line by line, less those when the line's
+feed (the trains', or the G Line's buses') said nothing, so the blocks, the headline and the
+lines' numbers all add up. A train counts if it has a trip and reported in the last 5
 minutes, and a train the feed names twice counts once, as on the map. The numbers come
 from `/stats` (see "The lake"). `public/data/stats.json` is the same numbers built by hand from
 the downloaded files, which is how to check the SQL after changing it:
