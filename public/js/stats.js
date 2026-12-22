@@ -1,4 +1,5 @@
-// The stats screen: for the day picked, how many trains were out, hour by hour, a block a line.
+// The stats screen: for the day picked, how many trains were out, hour by hour, a block a line, or
+// the share of stops made late, day by day. Every line together, or the one picked.
 // The numbers come from /stats: stats/latest.json in R2, which the daily job in worker/lake.js writes.
 import { onLang, t } from "./lang.js";
 import { lineColor, lineInk } from "./network.js";
@@ -7,9 +8,9 @@ import { chime } from "./sound.js";
 
 const DAY_MINUTES = 1440;
 const ENOUGH = 0.5;
-const WHOLE = 0.9;
 const WEEK = 7;
 const LATE_TOP = 0.2;
+const TIP_GAP = 8;
 const CHIME_UP = [74, 81];
 const CHIME_DOWN = [74, 69];
 
@@ -26,12 +27,16 @@ const hour = (date, h) =>
     { hour: "numeric" },
   );
 
-const narrow = (date) =>
-  new Date(`${date}T12:00`).toLocaleDateString(locale(), { weekday: "narrow" });
+const weekday = (date) =>
+  new Date(`${date}T12:00`).toLocaleDateString(locale(), { weekday: "short" });
+const percent = (share) => `${Math.round(share * 100)}%`;
 // Off days and untimed lines have no share, which isn't the same as none late.
-const lateShare = (d, line) => {
-  const l = d.late?.[line.route];
-  return l && !l.off && l.arrivals ? l.late / l.arrivals : null;
+const lateShare = (d, lines) => {
+  const timed = lines
+    .map((line) => d.late?.[line.route])
+    .filter((l) => l && !l.off && l.arrivals);
+  const sum = (key) => timed.reduce((n, l) => n + l[key], 0);
+  return timed.length ? sum("late") / sum("arrivals") : null;
 };
 
 function node(tag, className, text) {
@@ -45,26 +50,99 @@ export async function stats(map) {
   const root = document.querySelector(".stats"),
     stepper = root.querySelector(".stepper"),
     shown = stepper.querySelector("output"),
-    most = root.querySelector(".stat"),
+    tabs = [...root.querySelectorAll("[data-tab]")],
+    [number, words] = root.querySelector(".headline p").children,
+    info = root.querySelector(".info"),
+    tip = root.querySelector(".tip"),
     chart = root.querySelector(".chart"),
     axis = root.querySelector(".axis"),
-    readout = root.querySelector(".readout"),
-    caption = root.querySelector(".caption"),
-    list = root.querySelector(".lines"),
-    note = root.querySelector(".note"),
-    late = root.querySelector(".late"),
-    [lateStat] = late.getElementsByClassName("stat"),
-    [lateCaption, lateNote] = late.getElementsByClassName("caption"),
-    lateSub = late.querySelector(".sub"),
-    lateLines = late.querySelector(".late-lines"),
-    lateDays = late.querySelector(".late-days");
+    picks = root.querySelector(".picks"),
+    note = root.querySelector(".note");
 
   const days = await fetch("/stats")
     .then((res) => (res.ok ? res.json() : {}))
     .then((json) => json.days ?? [])
     .catch(() => []);
   const full = days.findLastIndex((d) => d.minutes >= ENOUGH * DAY_MINUTES);
-  let at = full < 0 ? days.length - 1 : full;
+  let at = full < 0 ? days.length - 1 : full,
+    tab = "trains",
+    only = null;
+
+  const buttons = map.lines.map((line) => {
+    const button = node("button"),
+      chip = node("span", "chip", line.id);
+    chip.style.background = lineColor(line);
+    chip.style.color = lineInk(line);
+    button.append(chip, node("b"));
+    button.addEventListener("click", () => {
+      only = only === line ? null : line;
+      show();
+      chime(...(only ? CHIME_UP : CHIME_DOWN));
+    });
+    return button;
+  });
+  picks.append(...buttons);
+
+  // What a tab shows: a value a column, the column it opens on, and how to say one.
+  function trains(d, lines) {
+    const count = (line, h) => d.lines[line.route][h];
+    const chosen = only ? [only] : lines;
+    const values = Array.from({ length: 24 }, (_, h) =>
+      chosen.some((line) => count(line, h) == null)
+        ? null
+        : chosen.reduce((sum, line) => sum + count(line, h), 0),
+    );
+    const top = Math.max(...values, 1);
+    return {
+      values,
+      top,
+      start: Math.max(0, values.indexOf(top)),
+      blocks: (h) => chosen.map((line) => [lineColor(line), count(line, h)]),
+      figure: String,
+      say: (h, picked) =>
+        values[h] == null
+          ? t("statsMissing", hour(d.date, h))
+          : t("statsTrainsAt", values[h], hour(d.date, h), only?.id, !picked),
+      each: (line, h) => count(line, h),
+      labels: [0, 6, 12, 18].map((h) => hour(d.date, h)),
+      title: t("statsTrainsChart"),
+      notes: [t("statsTrainsNote")],
+    };
+  }
+  function late(d, lines) {
+    const from = Math.max(0, Math.min(at - 3, days.length - WEEK)),
+      week = days.slice(from, from + WEEK);
+    const values = week.map((w) => lateShare(w, only ? [only] : lines));
+    const off = lines.filter((line) => d.late?.[line.route]?.off),
+      missing = lines.filter((line) => d.late && !d.late[line.route]),
+      ever = (line) => days.some((w) => w.late?.[line.route]);
+    const untimed = missing.filter((line) => !ever(line)),
+      unlisted = missing.filter(ever);
+    const ids = (which) => which.map((line) => line.id);
+    return {
+      values,
+      top: Math.max(LATE_TOP, ...values),
+      start: week.indexOf(d),
+      blocks: (i) => [[only ? lineColor(only) : "currentColor", values[i]]],
+      figure: percent,
+      say: (i, picked) =>
+        values[i] != null
+          ? t("statsLateOn", only?.id, picked && weekday(week[i].date))
+          : only && week[i].late?.[only.route]?.off
+            ? t("statsOff", only.id)
+            : t("statsNotTimed"),
+      each: (line, i) => lateShare(week[i], [line]),
+      timed: (line) => week.some((w) => w.late?.[line.route]),
+      labels: week.map((w) => weekday(w.date)),
+      title: t("statsLateChart"),
+      notes: [
+        t("statsLateNote"),
+        untimed.length && t("statsUntimedNote", ids(untimed)),
+        unlisted.length && t("statsNoTimetableNote", ids(unlisted)),
+        off.length && t("statsOffNote", ids(off)),
+      ],
+    };
+  }
 
   function show() {
     const d = days[at];
@@ -72,163 +150,95 @@ export async function stats(map) {
     if (!d) return (note.textContent = t("statsNone"));
 
     const lines = map.lines.filter((line) => d.lines[line.route]);
-    const count = (line, h) => d.lines[line.route][h];
-    const totals = Array.from({ length: 24 }, (_, h) =>
-      lines.reduce((sum, line) => sum + (count(line, h) ?? 0), 0),
-    );
-    const recorded = (h) => lines.some((line) => count(line, h) != null);
-    const top = Math.max(...totals, 1),
-      busiest = totals.indexOf(Math.max(...totals));
-    const title = t("statsChart");
-    const partial = d.minutes < WHOLE * DAY_MINUTES;
+    if (!lines.includes(only)) only = null;
+    if (tab === "late" && only && !late(d, lines).timed(only)) only = null;
+    const view = tab === "late" ? late(d, lines) : trains(d, lines);
+    const { values, top, start } = view;
 
     shown.textContent = day(d.date);
     for (const arrow of stepper.querySelectorAll("[data-by]"))
       arrow.setAttribute("aria-disabled", !(at + +arrow.dataset.by in days));
-    most.firstChild.textContent = totals[busiest];
-    most.lastChild.textContent = t("statsMost", hour(d.date, busiest), partial);
+    for (const button of tabs)
+      button.setAttribute("aria-pressed", button.dataset.tab === tab);
+    tip.replaceChildren(
+      ...[
+        ...view.notes,
+        t(
+          "statsRecorded",
+          Math.min(100, Math.round((d.minutes / DAY_MINUTES) * 100)),
+        ),
+      ]
+        .filter(Boolean)
+        .map((text) => node("p", "", text)),
+    );
 
-    chart.setAttribute("aria-label", title);
+    chart.className = `chart ${tab}`;
+    chart.setAttribute("aria-label", view.title);
     chart.replaceChildren(
-      ...Array.from({ length: 24 }, (_, h) => {
-        const column = node("div", "hour");
-        column.dataset.hour = h;
-        for (const line of lines) {
-          const n = count(line, h);
+      ...values.map((value, i) => {
+        const column = node("div", "column");
+        for (const [color, n] of value == null ? [] : view.blocks(i)) {
           if (!n) continue;
           const block = node("i");
           block.style.height = `${(n / top) * 100}%`;
-          block.style.background = lineColor(line);
+          block.style.background = color;
           column.append(block);
         }
         return column;
       }),
     );
-    axis.replaceChildren(
-      ...[0, 6, 12, 18].map((h) => node("span", "", hour(d.date, h))),
-    );
-    list.replaceChildren(
-      ...lines.map((line) => {
-        const row = node("li"),
-          chip = node("span", "chip", line.id);
-        chip.style.background = lineColor(line);
-        chip.style.color = lineInk(line);
-        row.append(
-          chip,
-          node("span", "name", t("statsLine", line.id)),
-          node("b"),
-        );
-        return row;
-      }),
-    );
-    // With no hour picked, the lines' numbers are the busiest hour's, which the headline is.
+    axis.className = `axis ${tab}`;
+    axis.replaceChildren(...view.labels.map((text) => node("span", "", text)));
+
     const say = (picked) => {
-      const h = picked ?? busiest,
-        when = hour(d.date, h);
-      for (const column of chart.children)
+      const i = picked ?? start;
+      number.textContent = values[i] == null ? "–" : view.figure(values[i]);
+      words.textContent = view.say(i, picked != null && picked !== start);
+      for (const [k, column] of [...chart.children].entries())
         column.classList.toggle(
           "dim",
-          picked != null && +column.dataset.hour !== picked,
+          k !== i && (picked != null || tab === "late"),
         );
-      readout.textContent =
-        picked == null ? title : t("statsHour", when, totals[h]);
-      caption.textContent = t("statsAt", when);
-      for (const [i, line] of lines.entries())
-        list.children[i].lastChild.textContent = count(line, h) ?? 0;
+      if (tab === "late")
+        for (const [k, label] of [...axis.children].entries())
+          label.classList.toggle("on", k === i);
+      for (const [k, line] of map.lines.entries()) {
+        const button = buttons[k];
+        button.hidden = !lines.includes(line);
+        if (button.hidden) continue;
+        const n = view.each(line, i),
+          text = n == null ? "–" : view.figure(n);
+        button.lastChild.textContent = text;
+        button.disabled = view.timed ? !view.timed(line) : false;
+        button.classList.toggle(
+          "dim",
+          button.disabled || (!!only && only !== line),
+        );
+        button.setAttribute("aria-pressed", only === line);
+        button.setAttribute(
+          "aria-label",
+          `${t("statsLine", line.id)}, ${text}`,
+        );
+      }
     };
     chart.onpointermove = chart.onpointerdown = (e) => {
-      const h = e.target.closest(".hour")?.dataset.hour;
-      say(h != null && recorded(+h) ? +h : undefined);
+      const { left, width } = chart.getBoundingClientRect(),
+        i = Math.floor(((e.clientX - left) / width) * values.length);
+      say(Math.max(0, Math.min(values.length - 1, i)));
     };
     chart.onpointerleave = (e) => {
       if (e.pointerType === "mouse") say(); // a finger's pick stays up
     };
     say();
-
-    late.hidden = !d.late;
-    if (d.late) {
-      const from = Math.max(0, Math.min(at - 3, days.length - WEEK)),
-        week = days.slice(from, from + WEEK);
-      const top = Math.max(
-        LATE_TOP,
-        ...week.flatMap((w) => lines.map((line) => lateShare(w, line) ?? 0)),
-      );
-      const timed = lines.filter((line) => lateShare(d, line) != null);
-      const sum = (key) =>
-        timed.reduce((n, line) => n + d.late[line.route][key], 0);
-      const share = sum("late") / sum("arrivals");
-      lateStat.firstChild.textContent =
-        share > 0
-          ? t("statsOneIn", Math.round(1 / share))
-          : share === 0
-            ? t("statsNoneLate")
-            : "–";
-      lateStat.lastChild.textContent = t(
-        share === 0 ? "statsLateNone" : "statsLate",
-      );
-      lateSub.textContent = t(
-        "statsLateSub",
-        lines.filter((line) => !timed.includes(line)).map((line) => line.id),
-      );
-      lateCaption.textContent = t("statsLateChart");
-      const off = lines.filter((line) => d.late[line.route]?.off).length;
-      lateNote.replaceChildren(
-        ...[
-          timed.length + off < lines.length && "statsUntimedNote",
-          off && "statsOffNote",
-        ]
-          .filter(Boolean)
-          .flatMap((key, i) => (i ? [node("br"), t(key)] : [t(key)])),
-      );
-      lateNote.hidden = !lateNote.childNodes.length;
-      lateLines.replaceChildren(
-        ...lines.map((line) => {
-          const row = node("li"),
-            chip = node("span", "chip", line.id),
-            bars = node("span", "week"),
-            share = lateShare(d, line);
-          chip.style.background = lineColor(line);
-          chip.style.color = lineInk(line);
-          bars.setAttribute("aria-hidden", "true");
-          for (const w of week) {
-            const s = lateShare(w, line),
-              bar = node("i", s == null ? "none" : "");
-            if (s != null) {
-              bar.style.height = `${(s / top) * 100}%`;
-              bar.style.background = lineColor(line);
-            }
-            bar.classList.toggle("on", w === d);
-            bars.append(bar);
-          }
-          row.append(
-            chip,
-            bars,
-            share != null
-              ? node("b", "", `${Math.round(share * 100)}%`)
-              : node(
-                  "span",
-                  "why",
-                  t(d.late[line.route]?.off ? "statsOff" : "statsUntimed"),
-                ),
-          );
-          return row;
-        }),
-      );
-      const labels = node("span", "week");
-      labels.append(
-        ...week.map((w) => node("span", w === d ? "on" : "", narrow(w.date))),
-      );
-      lateDays.replaceChildren(node("span"), labels, node("span"));
-    }
-
-    (partial ? most : late).after(note);
-    note.classList.toggle("partial", partial);
-    note.textContent = t(
-      "statsNote",
-      Math.min(100, Math.round((d.minutes / DAY_MINUTES) * 100)),
-    );
   }
 
+  for (const button of tabs)
+    button.addEventListener("click", () => {
+      if (button.dataset.tab === tab) return;
+      tab = button.dataset.tab;
+      show();
+      chime(...(tab === "late" ? CHIME_UP : CHIME_DOWN));
+    });
   stepper.addEventListener("click", (e) => {
     const by = +e.target.closest("[data-by]")?.dataset.by;
     if (!(at + by in days)) return;
@@ -236,5 +246,32 @@ export async function stats(map) {
     show();
     chime(...(by > 0 ? CHIME_UP : CHIME_DOWN));
   });
+
+  const open = () => tip.matches(":popover-open"),
+    close = () => open() && tip.hidePopover();
+  tip.addEventListener("beforetoggle", () => {
+    const { top, bottom } = info.getBoundingClientRect();
+    tip.style.inset =
+      top > innerHeight / 2
+        ? `auto 0 ${innerHeight - top + TIP_GAP}px`
+        : `${bottom + TIP_GAP}px 0 auto`;
+  });
+  info.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse" && !open()) tip.showPopover();
+  });
+  info.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "mouse") close();
+  });
+  // The hover has it open already, and the click would shut it.
+  info.addEventListener("click", (e) => {
+    if (e.pointerType === "mouse") e.preventDefault();
+  });
+  info.addEventListener("blur", close);
+  root.addEventListener("scroll", close);
+  // Escape shuts the tip, not the whole screen (menu.js).
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && open()) e.stopPropagation();
+  });
+
   onLang(show);
 }

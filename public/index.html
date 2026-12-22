@@ -70,20 +70,24 @@
           <output aria-live="polite"></output>
           <button data-by="1" data-t-label="next"></button>
         </div>
-        <p class="stat"><b></b><span></span></p>
-        <p class="readout" aria-live="polite"></p>
+        <div class="tabs" role="group" data-t-label="statsShow">
+          <button data-tab="trains" data-t="statsTrains"></button>
+          <button data-tab="late" data-t="statsLate"></button>
+        </div>
+        <div class="headline">
+          <p aria-live="polite" aria-atomic="true"><b></b><span></span></p>
+          <button
+            class="info"
+            popovertarget="stats-tip"
+            data-t-label="statsInfo"
+          >
+            i
+          </button>
+        </div>
+        <div class="tip" id="stats-tip" popover></div>
         <div class="chart" role="img"></div>
         <div class="axis" aria-hidden="true"></div>
-        <p class="caption"></p>
-        <ul class="lines"></ul>
-        <div class="late">
-          <p class="stat"><b></b><span></span></p>
-          <p class="sub"></p>
-          <p class="caption"></p>
-          <ul class="late-lines"></ul>
-          <div class="late-days" aria-hidden="true"></div>
-          <p class="caption"></p>
-        </div>
+        <div class="picks" role="group" data-t-label="statsPick"></div>
         <p class="note"></p>
       </div>
     </section>

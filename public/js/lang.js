@@ -69,30 +69,31 @@ const TEXT = {
       <p>Data from LA Metro</p>
       <p>Colorblind palette by Okabe &amp; Ito</p>
       <p>Inspired by Beck, Vignelli and Mini Metro</p>`,
-    statsMost: (hour, partial) =>
-      `trains out at ${hour}, the busiest hour${partial ? " recorded" : ""}`,
-    statsChart: "Trains out, hour by hour",
-    statsHour: (hour, n) => `${hour}: ${n} ${n === 1 ? "train" : "trains"} out`,
-    statsAt: (hour) => `At ${hour}, by line`,
+    statsShow: "What to show",
+    statsTrains: "Trains",
+    statsLate: "Late",
+    statsPick: "Pick a line",
+    statsInfo: "About these numbers",
     statsLine: (id) => `${id} Line`,
-    statsNote: (share) => `Recorded ${share}% of this day.`,
     statsNone: "No numbers yet.",
-    statsOneIn: (n) => `1 in ${n}`,
-    statsLate: "stops, the train was 5+ minutes late",
-    statsNoneLate: "No",
-    statsLateNone: "stops were 5+ minutes late",
-    statsLateSub: (ids) =>
-      "Every stop every train made, against the timetable." +
-      (ids.length
-        ? ` Not counted: the ${new Intl.ListFormat("en-US").format(ids)} ${ids.length > 1 ? "Lines" : "Line"}.`
-        : ""),
-    statsLateChart: "Share 5+ minutes late, day by day",
-    statsOff: "off timetable",
-    statsUntimed: "not timed",
-    statsUntimedNote:
-      "Not timed: the timetable says how often these trains come, not when.",
-    statsOffNote:
-      "Off timetable: most trains ran 10+ minutes off it, so it likely wasn't the one in use.",
+    statsTrainsChart: "Trains out, hour by hour",
+    statsTrainsAt: (n, hour, id, peak) =>
+      `${id ? `${id} Line ` : ""}${n === 1 ? "train" : "trains"} at ${hour}${peak ? ", the peak" : ""}`,
+    statsMissing: (hour) => `missing data at ${hour}`,
+    statsLateChart: "Share of stops 5+ minutes late, day by day",
+    statsLateOn: (id, day) =>
+      `of ${id ? `${id} Line ` : ""}stops 5+ min late${day ? `, ${day}` : ""}`,
+    statsNotTimed: "not timed",
+    statsOff: (id) => `${id} Line, off timetable`,
+    statsTrainsNote: "Trains out in a typical minute of each hour.",
+    statsLateNote: "Share of stops made 5+ minutes behind the timetable.",
+    statsUntimedNote: (ids) =>
+      `Not timed: ${new Intl.ListFormat("en-US").format(ids)}. The timetable says how often these trains come, not when.`,
+    statsNoTimetableNote: (ids) =>
+      `No timetable for this day: ${new Intl.ListFormat("en-US").format(ids)}.`,
+    statsOffNote: (ids) =>
+      `Off timetable: ${new Intl.ListFormat("en-US").format(ids)}. Most trains ran 10+ minutes off it, so it likely wasn't the one in use.`,
+    statsRecorded: (share) => `${share}% of this day was recorded.`,
     lang: "Language",
     night: "Night Mode",
     colorblind: "Colorblind Mode",
@@ -184,31 +185,33 @@ const TEXT = {
       <p>Datos de LA Metro</p>
       <p>Paleta para daltónicos de Okabe e Ito</p>
       <p>Inspirado en Beck, Vignelli y Mini Metro</p>`,
-    statsMost: (hour, partial) =>
-      `trenes en servicio en la hora pico${partial ? " registrada" : ""}, ${hour}`,
-    statsChart: "Trenes en servicio, hora por hora",
-    statsHour: (hour, n) =>
-      `${hour}: ${n} ${n === 1 ? "tren" : "trenes"} en servicio`,
-    statsAt: (hour) => `${hour}, por línea`,
+    statsShow: "Qué mostrar",
+    statsTrains: "Trenes",
+    statsLate: "Retrasos",
+    statsPick: "Elige una línea",
+    statsInfo: "Sobre estos números",
     statsLine: (id) => `Línea ${id}`,
-    statsNote: (share) => `Se registró el ${share}% de este día.`,
     statsNone: "Todavía no hay números.",
-    statsOneIn: (n) => `1 de cada ${n}`,
-    statsLate: "paradas, el tren llegó con 5+ minutos de retraso",
-    statsNoneLate: "Ninguna",
-    statsLateNone: "parada tuvo 5+ minutos de retraso",
-    statsLateSub: (ids) =>
-      "Cada parada de cada tren, frente al horario." +
-      (ids.length
-        ? ` Sin contar: ${ids.length > 1 ? "las líneas" : "la línea"} ${new Intl.ListFormat("es-MX").format(ids)}.`
-        : ""),
-    statsLateChart: "Parte con 5+ minutos de retraso, día por día",
-    statsOff: "fuera de horario",
-    statsUntimed: "sin medir",
-    statsUntimedNote:
-      "Sin medir: el horario dice cada cuánto pasan estos trenes, no a qué hora.",
-    statsOffNote:
-      "Fuera de horario: la mayoría de los trenes iba a 10+ minutos de él, así que quizá no era el vigente.",
+    statsTrainsChart: "Trenes en servicio, hora por hora",
+    statsTrainsAt: (n, hour, id, peak) =>
+      `${n === 1 ? "tren" : "trenes"}${id ? ` de la ${id}` : ""}${peak ? " en hora pico" : ""}, ${hour}`,
+    statsMissing: (hour) => `faltan datos, ${hour}`,
+    statsLateChart:
+      "Parte de las paradas con 5+ minutos de retraso, día por día",
+    statsLateOn: (id, day) =>
+      `de paradas${id ? ` de la ${id}` : ""}, 5+ min tarde${day ? `, ${day}` : ""}`,
+    statsNotTimed: "sin medir",
+    statsOff: (id) => `Línea ${id}, fuera de horario`,
+    statsTrainsNote: "Trenes en servicio en un minuto típico de cada hora.",
+    statsLateNote:
+      "Parte de las paradas con 5+ minutos de retraso frente al horario.",
+    statsUntimedNote: (ids) =>
+      `Sin medir: ${new Intl.ListFormat("es-MX").format(ids)}. El horario dice cada cuánto pasan estos trenes, no a qué hora.`,
+    statsNoTimetableNote: (ids) =>
+      `Sin horario para este día: ${new Intl.ListFormat("es-MX").format(ids)}.`,
+    statsOffNote: (ids) =>
+      `Fuera de horario: ${new Intl.ListFormat("es-MX").format(ids)}. La mayoría de los trenes iba a 10+ minutos de él, así que quizá no era el vigente.`,
+    statsRecorded: (share) => `Se registró el ${share}% de este día.`,
     lang: "Idioma",
     night: "Modo nocturno",
     colorblind: "Modo daltónico",

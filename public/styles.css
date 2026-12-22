@@ -707,11 +707,11 @@ button:focus-visible {
 .docs b {
   font-weight: 700;
 }
-/* The stats: a day's trains, a column an hour and a block a line, up where the map is empty. */
+/* The stats: a day's trains or its delays, one big number over one chart, with the lines under
+   it to pick from. Up where the map is empty. */
 .stats {
   display: grid;
   justify-items: center;
-  gap: 0.45em;
   width: min(100%, 26em);
   max-height: 100%;
   overflow: auto;
@@ -737,149 +737,171 @@ button:focus-visible {
 .stats .stepper output {
   min-width: 8.5em;
 }
-.stats .stat {
+.tabs {
   display: flex;
-  align-items: baseline;
-  gap: 0.5em;
+  gap: 0.2em;
+  margin-top: 0.8em;
+  padding: 0.2em;
+  border-radius: 999px;
+  background: var(--label-bg);
+  box-shadow: 0 0 0 1px var(--label-edge);
+  text-shadow: none;
 }
-.stats .readout,
-.stats .caption,
-.stats .sub,
-.stats .note,
-.axis {
-  font-size: 0.85em;
+.tabs button {
+  min-width: 6em;
+  padding: 0.45em 1em;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.tabs [aria-pressed="true"] {
+  background: var(--label-ink);
+  color: var(--bg);
+}
+.headline,
+.headline p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+.headline {
+  gap: 0.35em;
+  margin-top: 1.1em;
+}
+.headline p {
+  display: contents;
+}
+.headline b {
+  flex: 0 0 100%;
+  font-size: 5.2em;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+.headline span {
   opacity: var(--quiet);
 }
-.stats .readout,
-.stats .caption {
-  margin-top: 0.7em;
+.info {
+  position: relative;
+  width: 1.5em;
+  height: 1.5em;
+  border: 1.5px solid;
+  border-radius: 50%;
+  font-size: 0.75em;
+  font-weight: 700;
+  line-height: 1;
+  opacity: var(--quiet);
 }
-.stats .sub {
-  text-align: center;
-  text-wrap: balance;
+.info::before {
+  content: "";
+  position: absolute;
+  inset: -0.9em;
 }
-.stats .note.partial {
+.info:hover,
+.info:focus-visible {
   opacity: 1;
+}
+.tip {
+  width: min(100% - 32px, 24em);
+  margin: 0 auto;
+  padding: 0.7em 0.9em;
+  border: 0;
+  border-radius: 10px;
+  background: var(--label-bg);
+  color: var(--label-ink);
+  box-shadow:
+    0 0 0 1px var(--label-edge),
+    0 6px 20px var(--shadow);
+  font-size: 0.85em;
+  text-shadow: none;
+}
+.tip p + p {
+  margin-top: 0.5em;
 }
 .chart {
   display: grid;
-  grid-template-columns: repeat(24, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   width: 100%;
-  height: 9em;
+  height: clamp(6em, 100vh - 26em, 12em); /* so a short phone shows it all */
+  margin-top: 0.4em;
   padding-top: 14px;
   border-bottom: 1px solid var(--muted);
+  touch-action: pan-y;
 }
-.hour {
+.column {
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
   gap: 2px;
+  min-height: 0;
   transition: opacity var(--quick);
 }
-.hour i {
+.column i {
   flex: none;
   width: min(100% - 2px, 24px);
 }
-.hour.dim {
+.late .column i {
+  width: min(100% - 6px, 40px);
+}
+.column.dim {
   opacity: var(--dim);
 }
 .axis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   width: 100%;
+  margin-top: 0.25em;
+  font-size: 0.85em;
 }
-.lines {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.3em 1.6em;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lines li {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-}
-.lines b {
-  margin-left: auto;
-}
-.late {
-  display: grid;
-  justify-items: center;
-  gap: 0.45em;
-  width: 100%;
-  margin-top: 1em;
-}
-.late-lines {
-  display: grid;
-  gap: 0.6em;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.late-lines li,
-.late-days {
-  display: grid;
-  grid-template-columns: 1.2em 1fr 5.5em;
-  align-items: end;
-  gap: 0.7em;
-  width: 100%;
-}
-.week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr)); /* WEEK in stats.js */
-  align-items: end;
-  gap: 0.3em;
-  height: 2.1em;
-  border-bottom: 1px solid var(--muted);
-}
-.week i {
-  min-height: 2px;
-  border-radius: 2px 2px 0 0;
-  opacity: var(--dim);
-  transition: opacity var(--quick);
-}
-.week i.none {
-  background: var(--muted);
-}
-.week i.on,
-.late-days .on {
-  opacity: 1;
-}
-.late-lines b,
-.late-lines .why {
-  text-align: right;
-}
-.late-lines .why {
-  font-size: 0.75em;
+.axis span {
   opacity: var(--quiet);
 }
-.late-days {
-  font-size: 0.75em;
-  opacity: var(--quiet);
-  margin-top: -0.3em;
-}
-.late-days .week {
-  height: auto;
-  border: 0;
+.axis.late {
   text-align: center;
 }
-.late-days .on {
+.axis .on {
   font-weight: 700;
+  opacity: 1;
 }
-.lines .chip,
-.late-lines .chip {
+.picks {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 0.6em;
+}
+.picks button {
+  display: grid;
+  flex: 0 1 3em;
+  justify-items: center;
+  gap: 0.3em;
+  padding: 0.4em 0;
+}
+.picks button:disabled {
+  cursor: default;
+}
+.picks b {
+  font-variant-numeric: tabular-nums;
+}
+.picks .chip {
   display: grid;
   place-items: center;
-  width: 1.6em;
-  height: 1.6em;
+  width: 2em;
+  height: 2em;
   border-radius: 50%;
-  font-size: 0.75em;
+  font-size: 0.9em;
   font-weight: 700;
   text-shadow: none;
+  transition: opacity var(--quick);
+}
+.picks [aria-pressed="true"] .chip {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--label-ink);
+}
+.picks .dim .chip {
+  opacity: var(--dim);
 }
 /* The settings: names down the left, each one's switch or stepper to its right, straight on
    the map. The two halves meet down the middle of the screen, so the controls stay put however

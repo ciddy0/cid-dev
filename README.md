@@ -64,7 +64,7 @@ them up, roughly in this order:
 | `menu.js`                          | the menu and the screens it flies to (map, resume, about, settings), and from the map to the stats and back; starts and stops the trains                                                                           |
 | `intro.js`                         | the lines drawing themselves in as the page opens                                                                                                                                                                  |
 | `resume.js`                        | the resume screen: the jobs as stops along a line, the picked one a card on it with a little map of where the job was                                                                                              |
-| `stats.js`                         | the stats screen: how many trains were out on a day, hour by hour and line by line, and the share late on each line, day by day                                                                                    |
+| `stats.js`                         | the stats screen: how many trains were out on a day, hour by hour, or the share of stops made late, day by day, for every line or the one picked                                                                   |
 | `settings.js`, `prefs.js`          | the settings (language, night mode, colorblind mode, coastline, motion, sound, volume), stored in `localStorage`                                                                                                   |
 | `lang.js`                          | every word on the page, in English and Spanish                                                                                                                                                                     |
 | `sound.js`                         | the synthesized piano: a note as a train arrives on screen, menu figures, the hum                                                                                                                                  |
@@ -259,13 +259,16 @@ exactly what they give in DuckDB, scanning 15 MB (trains) and 2 MB (late) a day.
 ### The stats screen
 
 The graph in the corner of the map opens it, and the arrow goes back to the map. For a day in
-Los Angeles: how many trains were out in each hour, a block a line, and the busiest hour up
-top. An hour's number is the median of its minutes, line by line, less those when the line's
-feed (the trains', or the G Line's buses') said nothing, so the blocks, the headline and the
-lines' numbers all add up. A train counts if it has a trip and reported in the last 5
-minutes, and a train the feed names twice counts once, as on the map. The numbers come
-from `/stats` (see "The lake"). `public/data/stats.json` is the same numbers built by hand from
-the downloaded files, which is how to check the SQL after changing it:
+Los Angeles, one of two tabs: how many trains were out in each hour, a block a line, or the
+share of stops made late. The big number is the busiest hour's, or the day's, until an hour or
+a day on the chart is hovered or tapped. A line's button shows just that line, and the info
+button says how it is all counted and how much of the day was recorded. An hour's number is
+the median of its minutes, line by line, less those when the line's feed (the trains', or the
+G Line's buses') said nothing, so the blocks, the headline and the lines' numbers all add up.
+A train counts if it has a trip and reported in the last 5 minutes, and a train the feed names
+twice counts once, as on the map. The numbers come from `/stats` (see "The lake").
+`public/data/stats.json` is the same numbers built by hand from the downloaded files, which is
+how to check the SQL after changing it:
 
 ```sh
 npm run stats
@@ -273,8 +276,8 @@ npm run stats
 
 and commit the file. Each day also gets `late`: per line but the 801, the arrivals measured, how
 many were 5+ minutes late, and `off` when most were 10+ minutes late (planned work, not
-lateness). Under the trains the screen shows it day by day: each line's share late over the
-7 days around the one picked, which is lit up. An off day or the 801 gets a stub, not a bar.
+lateness). The Late tab shows the share late over the 7 days around the one picked, which is lit
+up. An off day gets no bar, and a line with no timetable to go by, like the 801, can't be picked.
 
 Then the rest of the numbers: see [TO-DO.md](TO-DO.md).
 
