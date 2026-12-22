@@ -125,7 +125,8 @@ with a catch-up: the last 60 minutes in 30 s, every car calling at its stations,
       with a hard cut — maybe hold an empty map a few seconds longer for the first snapshot
 - [x] A Metro socket that stays open but goes silent was never redialled (2026-12-22): since
       2026-12-11 about half of Metro's sockets open and never say a word. `due()` in
-      `worker/dial.js` redials one silent for `MUTE` after the dial, or for `QUIET` later on
+      `worker/dial.js` has the hub ring again every `AGAIN` until a call talks, and when one that
+      did is silent for `QUIET`
 - [ ] An outage past `FRESH` still swaps timetable cars for live ones (different ids) with a cut;
       a cross-fade between the two would smooth it
 - [x] Catch-up like the game: each car takes a hop at a time, standing at the stations either

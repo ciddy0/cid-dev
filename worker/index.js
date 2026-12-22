@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import map from "../public/data/metro.json";
 import { adapter, spot, unique } from "./adapt.js";
-import { QUIET, due } from "./dial.js";
+import { MUTE, QUIET, due } from "./dial.js";
 import { STATS, countDays, loadTimetables } from "./lake.js";
 import { SPAN, key, lakeRow, parquet, sample, windowOf } from "./archive.js";
 
@@ -27,6 +27,25 @@ const COUNT_AT = "0 12 * * *";
 const ROUTES = map.lines.map((line) => line.route).sort();
 
 const seconds = () => Date.now() / 1000;
+
+// `lines` are the calls under way and when each was dialled, `socket` the one that talks.
+const resting = () => ({
+  socket: null,
+  lines: new Map(),
+  tried: 0,
+  calls: 0,
+  since: 0,
+  heard: 0,
+});
+function hangUp({ lines }, which = () => true) {
+  for (const [socket, at] of lines) {
+    if (!which(socket, at)) continue;
+    lines.delete(socket);
+    try {
+      socket.close();
+    } catch {}
+  }
+}
 
 export default {
   async fetch(request, env) {
@@ -63,14 +82,7 @@ async function stats(request, env) {
 // time it was taken, oldest first, and the time by the same clock.
 export class LiveHub extends DurableObject {
   viewers = new Set();
-  // since: a feed's first word, heard: its last.
-  feeds = FEEDS.map((url) => ({
-    url,
-    socket: null,
-    tried: 0,
-    since: 0,
-    heard: 0,
-  }));
+  feeds = FEEDS.map((url) => ({ url, ...resting() })); // since: its first word, heard: its last
   trains = new Map();
   seen = new Map();
   heard = 0;
@@ -129,8 +141,8 @@ export class LiveHub extends DurableObject {
         `record: ${snapshot ? "partial" : "skipped"} after ${Math.round(now - from)}s:`,
         this.feeds
           .map(
-            ({ url, socket, since }) =>
-              `${url.split("/ws/")[1]} state=${socket?.readyState ?? "none"} spoke=${since ? Math.round(now - since) + "s ago" : "never"}`,
+            ({ url, socket, calls, since }) =>
+              `${url.split("/ws/")[1]} state=${socket?.readyState ?? "none"} calls=${calls} spoke=${since ? Math.round(now - since) + "s ago" : "never"}`,
           )
           .join(", "),
       );
@@ -252,18 +264,18 @@ export class LiveHub extends DurableObject {
     this.woke ||= now;
     for (const feed of this.feeds)
       if (due(feed, now)) {
-        try {
-          feed.socket?.close();
-        } catch {}
+        hangUp(feed, (line, at) => line === feed.socket || now - at >= MUTE);
         this.listen(feed, now);
       }
   }
 
   listen(feed, now) {
-    Object.assign(feed, { tried: now, since: 0, heard: 0 });
-    const socket = (feed.socket = new WebSocket(feed.url));
+    Object.assign(feed, { socket: null, tried: now, since: 0, heard: 0 });
+    feed.calls++;
+    const socket = new WebSocket(feed.url);
+    feed.lines.set(socket, now);
     socket.addEventListener("message", ({ data }) => {
-      if (feed.socket !== socket) return; // hung up on, with messages still on their way
+      if (!feed.lines.has(socket)) return; // hung up on, with messages still on their way
       let message, train, row;
       try {
         message = JSON.parse(data);
@@ -273,8 +285,9 @@ export class LiveHub extends DurableObject {
         return;
       }
       this.heard = feed.heard = seconds();
-      if (!feed.since) {
-        feed.since = this.heard;
+      if (!feed.socket) {
+        Object.assign(feed, { socket, since: this.heard, calls: 0 });
+        hangUp(feed, (line) => line !== socket);
         setTimeout(() => this.timer && this.tick(), ROUND * 1000 + SLACK);
       }
       if (train)
@@ -321,10 +334,8 @@ export class LiveHub extends DurableObject {
     clearInterval(this.timer);
     this.timer = 0;
     for (const feed of this.feeds) {
-      try {
-        feed.socket?.close();
-      } catch {}
-      Object.assign(feed, { socket: null, tried: 0, since: 0, heard: 0 });
+      hangUp(feed);
+      Object.assign(feed, resting());
     }
     this.trains.clear();
     this.seen.clear();
