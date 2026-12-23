@@ -19,6 +19,8 @@ const SEAT_MARGIN = 0.7;
 const SEAT_STEP = 0.5;
 const DOT_STEP = 0.2;
 const CRAMPED = 2e3;
+const DOCS_STEP = 0.1;
+const DOCS_FAR = 6;
 
 const GLIDE_MS = 900;
 const SWELL_MS = 220;
@@ -94,6 +96,29 @@ export function menu(
       { x, y } = seat();
     return { x: x + (dx * innerWidth) / k, y: y + (dy * innerHeight) / k, k };
   };
+  // How many screens away a screen is. The docs fill theirs, so they go on until no line is
+  // behind them.
+  let far = {};
+  function away(id) {
+    const [dx, dy] = SCREENS[id] ?? [0, 0];
+    if (id !== "docs") return [dx, dy];
+    const from = seat(),
+      size = `${innerWidth}x${innerHeight}`;
+    if (far.from !== from || far.size !== size) {
+      let n = 1;
+      const lined = () => {
+        const { x, y, k } = beside(dx * n, dy * n);
+        const w = innerWidth / k / 2 + lane,
+          h = innerHeight / k / 2 + lane;
+        return dots.some(
+          ([px, py]) => Math.abs(px - x) < w && Math.abs(py - y) < h,
+        );
+      };
+      while (n < DOCS_FAR && lined()) n += DOCS_STEP;
+      far = { from, size, n };
+    }
+    return [dx * far.n, dy * far.n];
+  }
   const open = () => {
     const k = LINE_VIEW / lane;
     return cam.fit < k ? cam.hold({ x: hub.x, y: hub.y, k }) : cam.whole();
@@ -103,11 +128,7 @@ export function menu(
     y: box.y - svg.getBoundingClientRect().height / held.k / 2,
   });
   const spot = (id) =>
-    id === "view"
-      ? open()
-      : id === "stats"
-        ? above()
-        : beside(...(SCREENS[id] ?? []));
+    id === "view" ? open() : id === "stats" ? above() : beside(...away(id));
   cam.rest = () => spot(screen);
   const here = () => {
     const [x, y, w, h] = svg.getAttribute("viewBox").split(" ").map(Number);
@@ -119,7 +140,7 @@ export function menu(
   };
 
   function place(id, p) {
-    const [dx, dy] = SCREENS[id];
+    const [dx, dy] = away(id);
     const shift = (node, q) =>
       (node.style.transform = `translate(${dx * q * innerWidth}px, ${dy * q * innerHeight}px)`);
     shift(nav, -p);

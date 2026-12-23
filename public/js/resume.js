@@ -1,3 +1,4 @@
+import { onArrows } from "./dom.js";
 import { COAST, CORNER } from "./draw.js";
 import { bendRadii, toD } from "./geometry.js";
 import { onLang, t } from "./lang.js";
@@ -332,14 +333,7 @@ export function resume() {
     const job = e.target.closest(".job");
     if (job) pick(+job.dataset.i);
   });
-  addEventListener("keydown", (e) => {
-    if (jobs.closest(".screen").hidden || e.altKey || e.ctrlKey || e.metaKey)
-      return;
-    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (!by) return;
-    e.preventDefault();
-    pick(at + by);
-  });
+  onArrows(jobs, (by) => pick(at + by));
 
   redraw = build;
   onLang(build);

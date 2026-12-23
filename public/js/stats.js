@@ -1,6 +1,7 @@
 // The stats screen: for the day picked, how many trains were out, hour by hour, a block a line, or
 // the share of stops made late, day by day. Every line together, or the one picked.
 // The numbers come from /stats: stats/latest.json in R2, which the daily job in worker/lake.js writes.
+import { onArrows } from "./dom.js";
 import { onLang, t } from "./lang.js";
 import { lineColor, lineInk } from "./network.js";
 import { prefs } from "./prefs.js";
@@ -210,10 +211,6 @@ export async function stats(map) {
           text = n == null ? "–" : view.figure(n);
         button.lastChild.textContent = text;
         button.disabled = view.timed ? !view.timed(line) : false;
-        button.classList.toggle(
-          "dim",
-          button.disabled || (!!only && only !== line),
-        );
         button.setAttribute("aria-pressed", only === line);
         button.setAttribute(
           "aria-label",
@@ -239,13 +236,16 @@ export async function stats(map) {
       show();
       chime(...(tab === "late" ? CHIME_UP : CHIME_DOWN));
     });
-  stepper.addEventListener("click", (e) => {
-    const by = +e.target.closest("[data-by]")?.dataset.by;
+  const step = (by) => {
     if (!(at + by in days)) return;
     at += by;
     show();
     chime(...(by > 0 ? CHIME_UP : CHIME_DOWN));
-  });
+  };
+  stepper.addEventListener("click", (e) =>
+    step(+e.target.closest("[data-by]")?.dataset.by),
+  );
+  onArrows(root, step);
 
   const open = () => tip.matches(":popover-open"),
     close = () => open() && tip.hidePopover();

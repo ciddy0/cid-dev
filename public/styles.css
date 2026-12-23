@@ -18,12 +18,17 @@
   --muted: #6d7380;
   --ocean: #121b26;
   --shadow: rgba(0, 0, 0, 0.45);
-  /* Round words that sit straight on the map, so they read over the lines behind. */
+  /* Round a waiting job's name on the resume, so it reads over the lines behind. */
   --glow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg);
   --dim: 0.4; /* what is waiting, or can't be pressed */
   --quiet: 0.72; /* words that sit back behind the ones beside them */
   --quick: 0.12s; /* a label's fade, and a hover's */
   --slow: 0.5s; /* the coast and the stations, coming and going */
+  --text: clamp(
+    16px,
+    2.3vmin,
+    18px
+  ); /* every screen's words but the settings' */
   --back: 48px; /* the back arrow's box */
   --back-gap: 10px; /* and how far in from the corner it sits */
   --font:
@@ -189,7 +194,6 @@ main {
   gap: 8px;
   max-width: calc(100vw - 16px);
   padding: 7px 11px 7px 8px;
-  border-radius: 999px;
   background: var(--label-bg);
   box-shadow:
     0 0 0 1px var(--label-edge),
@@ -282,6 +286,11 @@ button:focus-visible {
   line-height: 1.12;
   letter-spacing: -0.02em;
 }
+@media (pointer: coarse) {
+  #menu {
+    --between: max(0.14em, 45px - 1.12em); /* so each is a finger tall */
+  }
+}
 /* Until there is a map to fly over (menu.js), and for good if it can't be loaded. */
 #menu.waiting {
   visibility: hidden;
@@ -330,13 +339,11 @@ button:focus-visible {
   width: var(--back);
   height: var(--back);
   font-size: 32px;
-  filter: drop-shadow(0 0 3px var(--bg));
   transition: transform var(--quick);
 }
 @media (hover: hover) {
   #back:hover {
     transform: scale(1.15);
-    filter: drop-shadow(0 0 3px var(--bg)) brightness(1.12);
   }
 }
 #back:active {
@@ -354,7 +361,6 @@ button:focus-visible {
   background: var(--line-a);
   color: var(--dot);
   font-size: 26px;
-  filter: drop-shadow(0 0 3px var(--bg));
   transition: transform var(--quick);
 }
 #over::before {
@@ -365,7 +371,7 @@ button:focus-visible {
 @media (hover: hover) {
   #over:hover {
     transform: scale(1.15);
-    filter: drop-shadow(0 0 3px var(--bg)) brightness(1.12);
+    filter: brightness(1.12);
   }
 }
 #over:active {
@@ -426,6 +432,12 @@ button:focus-visible {
   line-height: 1.45;
   touch-action: pan-y;
   pointer-events: auto;
+}
+@media (min-width: 600px) {
+  .jobs {
+    --words: clamp(13em, 100cqh - var(--rest) - var(--foot), 14em);
+    font-size: var(--text);
+  }
 }
 /* The line, the card on it and the jobs over both. */
 .jobs::before,
@@ -680,17 +692,16 @@ button:focus-visible {
   }
 }
 /* The docs: a column of bold headings and short lines down the middle, like a game's credits,
-   straight on the map. The --bg glow keeps it readable over the lines behind. */
+   straight on the map. */
 .docs {
   width: min(100%, 30em);
   max-height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  font-size: clamp(16px, 2.6vmin, 20px);
+  font-size: var(--text);
   line-height: 1.35;
   text-align: center;
-  text-shadow: var(--glow);
   pointer-events: auto;
 }
 .docs h2 {
@@ -717,12 +728,11 @@ button:focus-visible {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  --ctl: 1.7em;
-  --row-pad: 0.15em;
-  --row-gap: 0.35em;
-  font-size: clamp(16px, 2.6vmin, 20px);
+  padding-top: calc(
+    var(--row-gap) / 2 + var(--row-pad)
+  ); /* the arrows' reach */
+  font-size: var(--text);
   line-height: 1.35;
-  text-shadow: var(--glow);
   pointer-events: auto;
 }
 .stats p {
@@ -742,16 +752,19 @@ button:focus-visible {
   gap: 0.2em;
   margin-top: 0.8em;
   padding: 0.2em;
-  border-radius: 999px;
   background: var(--label-bg);
   box-shadow: 0 0 0 1px var(--label-edge);
-  text-shadow: none;
 }
 .tabs button {
+  position: relative;
   min-width: 6em;
   padding: 0.45em 1em;
-  border-radius: 999px;
   font-weight: 700;
+}
+.tabs button::before {
+  content: "";
+  position: absolute;
+  inset: -0.3em 0;
 }
 .tabs [aria-pressed="true"] {
   background: var(--label-ink);
@@ -795,7 +808,7 @@ button:focus-visible {
 .info::before {
   content: "";
   position: absolute;
-  inset: -0.9em;
+  inset: -1.25em;
 }
 .info:hover,
 .info:focus-visible {
@@ -806,14 +819,12 @@ button:focus-visible {
   margin: 0 auto;
   padding: 0.7em 0.9em;
   border: 0;
-  border-radius: 10px;
   background: var(--label-bg);
   color: var(--label-ink);
   box-shadow:
     0 0 0 1px var(--label-edge),
     0 6px 20px var(--shadow);
   font-size: 0.85em;
-  text-shadow: none;
 }
 .tip p + p {
   margin-top: 0.5em;
@@ -892,7 +903,6 @@ button:focus-visible {
   border-radius: 50%;
   font-size: 0.9em;
   font-weight: 700;
-  text-shadow: none;
   transition: opacity var(--quick);
 }
 .picks [aria-pressed="true"] .chip {
@@ -900,7 +910,7 @@ button:focus-visible {
     0 0 0 3px var(--bg),
     0 0 0 5px var(--label-ink);
 }
-.picks .dim .chip {
+.picks :disabled .chip {
   opacity: var(--dim);
 }
 /* The settings: names down the left, each one's switch or stepper to its right, straight on
@@ -909,14 +919,22 @@ button:focus-visible {
 .settings {
   display: grid;
   width: min(100%, 24em);
-  --ctl: 1.7em; /* a switch's mark, and a stepper's arrow */
-  --row-pad: 0.15em; /* over and under a row */
-  --row-gap: 0.35em; /* and between two */
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   grid-template-columns: 1fr 1fr;
   gap: var(--row-gap) 0.7em;
+  padding: calc(var(--row-gap) / 2) 0;
   font-size: clamp(19px, 3.6vmin, 26px);
   letter-spacing: -0.01em;
   pointer-events: auto;
+}
+.settings,
+.stats {
+  --ctl: 1.7em; /* a switch's mark, and a stepper's arrow */
+  --row-pad: 0.15em; /* over and under a row */
+  --row-gap: 0.35em; /* and between two */
 }
 .row {
   display: grid;

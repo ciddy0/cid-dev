@@ -1,4 +1,5 @@
-// The page's one map <svg>: building what goes in it, and finding where that is on screen.
+// The page's one map <svg>: building what goes in it, and finding where that is on screen. And
+// the arrow keys, for the screens that step left and right.
 const NS = "http://www.w3.org/2000/svg";
 
 export const svg = document.getElementById("map");
@@ -21,4 +22,16 @@ export function el(name, attrs = {}, parent) {
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
   parent?.append(node);
   return node;
+}
+
+// Calls step(-1) or step(1) for the left and right keys while `node`'s screen is up.
+export function onArrows(node, step) {
+  addEventListener("keydown", (e) => {
+    if (node.closest(".screen").hidden || e.altKey || e.ctrlKey || e.metaKey)
+      return;
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    step(by);
+  });
 }

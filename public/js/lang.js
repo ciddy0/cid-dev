@@ -7,7 +7,7 @@ const TEXT = {
     back: "Back to the menu",
     view: "Map",
     resume: "Resume",
-    docs: "About",
+    docs: "How It Works",
     stats: "Stats",
     settings: "Settings",
     jobs: {
@@ -43,8 +43,9 @@ const TEXT = {
       <p><b>Map</b> opens the map and the trains.</p>
       <p><b>Drag</b> to move, <b>pinch or scroll</b> to zoom.</p>
       <p><b>Tap or hover</b> a station for its name and lines.</p>
-      <p><b>Tab</b> steps through the stations.</p>
-      <p>The <b>graph</b> in the corner of the map shows the day's numbers.</p>
+      <p>The <b>chart button</b> in the corner of the map opens the stats: how many trains were
+        out each day, and how often they ran late.</p>
+      <p><b>Tab</b> steps through the stations, <b>← →</b> through jobs and days.</p>
       <p>The arrow up top (or <b>Esc</b>) brings you back.</p>
       <h2>The Map</h2>
       <p>The lines and stations come from Metro's GTFS feed.</p>
@@ -56,7 +57,8 @@ const TEXT = {
         visitor no matter how many of you there are.</p>
       <p>It also saves a snapshot every minute. When you open the map you see the last hour
         played back in half a minute, every train stopping at its stations, then it settles
-        into live. Currently working on storing weekly data :D</p>
+        into live.</p>
+      <p>Once a day it counts up the day before, and that's where the stats come from :D</p>
       <p>I also tried to make the sound feel immersive, so I hope you enjoy.</p>
       <h2>Limitations</h2>
       <p>It's a schematic, not to scale. Distances are squished and stretched to fit.</p>
@@ -118,7 +120,7 @@ const TEXT = {
     back: "Volver al menú",
     view: "Mapa",
     resume: "Currículum",
-    docs: "Acerca de",
+    docs: "Cómo funciona",
     stats: "Estadísticas",
     settings: "Configuración",
     jobs: {
@@ -158,8 +160,9 @@ const TEXT = {
       <p><b>Arrastra</b> para moverte, <b>pellizca o desplaza</b> para acercar o alejar.</p>
       <p><b>Toca una estación o pasa el cursor</b> sobre ella para ver su nombre y sus
         líneas.</p>
-      <p><b>Tab</b> recorre las estaciones.</p>
-      <p>La <b>gráfica</b> en la esquina del mapa muestra los números del día.</p>
+      <p>El <b>botón de la gráfica</b> en la esquina del mapa abre las estadísticas: cuántos
+        trenes hubo cada día y qué tan seguido llegaron tarde.</p>
+      <p><b>Tab</b> recorre las estaciones, <b>← →</b> los trabajos y los días.</p>
       <p>La flecha de arriba (o <b>Esc</b>) te regresa.</p>
       <h2>El mapa</h2>
       <p>Las líneas y las estaciones salen del feed GTFS de Metro.</p>
@@ -170,8 +173,8 @@ const TEXT = {
         conexión y le manda a todos una foto cada pocos segundos, así Metro ve un solo visitante
         sin importar cuántos sean.</p>
       <p>También guarda una foto cada minuto. Al abrir el mapa ves la última hora en medio
-        minuto, cada tren parando en sus estaciones, y luego se queda en vivo. Ahorita estoy
-        trabajando en guardar datos semanales :D</p>
+        minuto, cada tren parando en sus estaciones, y luego se queda en vivo.</p>
+      <p>Una vez al día cuenta los datos del día anterior, y de ahí salen las estadísticas :D</p>
       <p>También intenté que el sonido se sintiera inmersivo, ojalá lo disfrutes.</p>
       <h2>Limitaciones</h2>
       <p>Es un esquema, no está a escala. Las distancias se aprietan y se estiran para que
