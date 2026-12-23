@@ -288,7 +288,7 @@ button:focus-visible {
 }
 @media (pointer: coarse) {
   #menu {
-    --between: max(0.14em, 45px - 1.12em); /* so each is a finger tall */
+    font-size: clamp(35px, 10vmin, 44px); /* so each is a finger tall */
   }
 }
 /* Until there is a map to fly over (menu.js), and for good if it can't be loaded. */

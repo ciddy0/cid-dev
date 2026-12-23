@@ -256,15 +256,21 @@ export async function stats(map) {
         ? `auto 0 ${innerHeight - top + TIP_GAP}px`
         : `${bottom + TIP_GAP}px 0 auto`;
   });
+  const hovers = (e) =>
+    e.pointerType === "mouse" && matchMedia("(hover: hover)").matches;
   info.addEventListener("pointerenter", (e) => {
-    if (e.pointerType === "mouse" && !open()) tip.showPopover();
+    if (hovers(e) && !open()) tip.showPopover();
   });
   info.addEventListener("pointerleave", (e) => {
-    if (e.pointerType === "mouse") close();
+    if (hovers(e)) close();
   });
-  // The hover has it open already, and the click would shut it.
+  // A mouse's hover has it open already, and the click would shut it. Safari calls a tap's click
+  // a mouse's too, so the press before it says which it was.
+  let moused = false;
+  info.addEventListener("pointerdown", (e) => (moused = hovers(e)));
   info.addEventListener("click", (e) => {
-    if (e.pointerType === "mouse") e.preventDefault();
+    if (moused) e.preventDefault();
+    moused = false;
   });
   info.addEventListener("blur", close);
   root.addEventListener("scroll", close);
